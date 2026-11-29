@@ -290,6 +290,11 @@ in {
                   IOSchedulingClass = "idle";
                 };
                 onSuccess = ["backup-hub-mount.service"];
+                # A switch restarts a changed, running service and waits for its
+                # start job, which for a oneshot lasts the whole pull (with no
+                # start timeout). Leave a running pull alone; the timer starts
+                # the new unit on its next run.
+                restartIfChanged = false;
               })
             jobs)
             // {
