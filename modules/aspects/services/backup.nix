@@ -282,6 +282,10 @@ in {
             lib.listToAttrs (map (j:
               lib.nameValuePair "syncoid-${j.unit}" {
                 serviceConfig = {
+                  # Each pull is a timer-run job that exits when it is done. The
+                  # stock module leaves these as Type=simple, which reports a
+                  # single failed pull as a failed long-running service.
+                  Type = "oneshot";
                   Nice = 10;
                   IOSchedulingClass = "idle";
                 };
