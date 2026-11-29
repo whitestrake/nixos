@@ -282,10 +282,19 @@ in {
             lib.listToAttrs (map (j:
               lib.nameValuePair "syncoid-${j.unit}" {
                 serviceConfig = {
+                  # Each pull is a timer-run job that exits when it is done. The
+                  # stock module leaves these as Type=simple, which reports a
+                  # single failed pull as a failed long-running service.
+                  Type = "oneshot";
                   Nice = 10;
                   IOSchedulingClass = "idle";
                 };
                 onSuccess = ["backup-hub-mount.service"];
+                # A switch restarts a changed, running service and waits for its
+                # start job, which for a oneshot lasts the whole pull (with no
+                # start timeout). Leave a running pull alone; the timer starts
+                # the new unit on its next run.
+                restartIfChanged = false;
               })
             jobs)
             // {
