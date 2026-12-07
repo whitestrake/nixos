@@ -46,7 +46,6 @@
 
         services.tailscale = {
           enable = lib.mkDefault true;
-          package = pkgs.unstable.tailscale;
           openFirewall = true;
           authKeyFile = config.sops.secrets.tailscaleOauthKey.path;
           useRoutingFeatures = "both";

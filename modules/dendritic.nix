@@ -24,7 +24,7 @@
       flake-file.url = "github:denful/flake-file";
       # flake-parts only needs nixpkgs.lib, but flake-file defaults its
       # nixpkgs-lib input to follow nixpkgs, which made every darwin eval
-      # fetch the full nixos-26.05 tree as well as nixpkgs-darwin. Point it at
+      # fetch the full nixos tree as well as nixpkgs-darwin. Point it at
       # flake-parts' own lib-only default instead (a few hundred KB).
       flake-parts = {
         url = "github:hercules-ci/flake-parts";
@@ -32,18 +32,18 @@
       };
       nixpkgs-lib.url = "github:nix-community/nixpkgs.lib";
       import-tree.url = "github:denful/import-tree";
-      nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
-      nixpkgs-darwin.url = "github:NixOS/nixpkgs/nixpkgs-26.05-darwin";
+      nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
+      nixpkgs-darwin.url = "github:NixOS/nixpkgs/nixpkgs-26.11";
       nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixos-unstable";
       # nixos-unstable only waits on Linux builds, so its darwin outputs are often
       # uncached; darwin hosts take unstable packages from the Hydra-gated branch.
       nixpkgs-unstable-darwin.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
       darwin = {
-        url = "github:LnL7/nix-darwin/nix-darwin-26.05";
+        url = "github:LnL7/nix-darwin/nix-darwin-26.11";
         inputs.nixpkgs.follows = "nixpkgs-darwin";
       };
       home-manager = {
-        url = "github:nix-community/home-manager/release-26.05";
+        url = "github:nix-community/home-manager/release-26.11";
         inputs.nixpkgs.follows = "nixpkgs";
       };
     };

@@ -25,7 +25,7 @@
       intoClass = _: "homeManager";
       intoPath = _: [];
       fromAspect = _: den.lib.resolveEntity "user" {inherit host user;};
-      guard = {pkgs, ...}: platform: lib.mkIf pkgs.stdenv."is${platform}";
+      guard = {pkgs, ...}: platform: lib.mkIf pkgs.stdenv.hostPlatform."is${platform}";
       adaptArgs = {config, ...}: {osConfig = config;};
     };
 

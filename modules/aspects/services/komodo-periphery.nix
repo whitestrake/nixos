@@ -1,20 +1,14 @@
-{inputs, ...}: let
-  peripheryModule = "services/admin/komodo-periphery.nix";
-in {
+{
   den.aspects.komodo-periphery = {
     nixos = {
       config,
       pkgs,
       ...
     }: {
-      # Disable the stable periphery module and import the unstable one
-      disabledModules = [peripheryModule];
-      imports = ["${inputs.nixpkgs-unstable}/nixos/modules/${peripheryModule}"];
-
       sops.secrets.komodoOnboardingKey = {};
       services.komodo-periphery = {
         enable = true;
-        package = pkgs.unstable.komodo;
+        package = pkgs.komodo;
         user = "root";
         group = "root";
         outbound = {

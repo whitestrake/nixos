@@ -1,12 +1,11 @@
 {
   lib,
-  unstablePkgs,
+  pkgs,
 }: let
   # Komodo's web UI, which nixpkgs' komodo package does not build. Upstream
   # publishes it as a data-only image (FROM scratch, one layer holding /ui),
   # and Core serves those files from KOMODO_UI_PATH. The version follows
-  # unstablePkgs.komodo, so Core and UI move together with flake.lock.
-  pkgs = unstablePkgs;
+  # pkgs.komodo, so Core and UI move together with flake.lock.
   inherit (pkgs.komodo) version;
 
   image = "moghtech/komodo-ui";
@@ -48,7 +47,7 @@
     name = "update-komodo-ui";
     runtimeInputs = with pkgs; [curl jq gnused];
     text = ''
-      # Pins the image layer for the Komodo version nixpkgs-unstable provides,
+      # Pins the image layer for the Komodo version nixpkgs provides,
       # never a newer one. Runs from the repository root.
       file=packages/komodo-ui.nix
       version="${version}"

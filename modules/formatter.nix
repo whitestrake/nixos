@@ -41,6 +41,9 @@
           type = "check";
         };
 
+        # Ruff 0.17 widened its default rule set. Keep the rules the CI
+        # scripts were written against.
+        formatter.ruff-check.options = ["--select" "E4,E7,E9,F"];
         formatter.actionlint.options = ["-config-file" ".github/actionlint.yaml"];
         formatter.shellcheck.options = ["-x"];
 
