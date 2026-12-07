@@ -2,16 +2,16 @@
 """Immutable complete Release generations, authenticated through GitHub Actions."""
 
 import argparse
-from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime
 import json
 import os
-from pathlib import Path
 import re
 import subprocess
 import sys
 import tempfile
 import time
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
+from pathlib import Path
 from urllib.parse import quote
 
 from ci_cache_image import (

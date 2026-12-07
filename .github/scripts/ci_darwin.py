@@ -5,7 +5,6 @@ import argparse
 import http.client
 import json
 import os
-from pathlib import Path
 import plistlib
 import shutil
 import signal
@@ -15,6 +14,7 @@ import tarfile
 import threading
 import time
 import urllib.error
+from pathlib import Path
 
 import ci_cache_image as image
 from ci_cache_generation import read_selection
@@ -107,7 +107,10 @@ def helper_fault(pid, marker):
         return "backing-failure"
     if pid:
         result = subprocess.run(
-            ["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True
+            ["ps", "-o", "stat=", "-p", str(pid)],
+            check=False,
+            capture_output=True,
+            text=True,
         )
         status = result.stdout.strip()
         if not status or status.startswith("Z"):
@@ -120,7 +123,7 @@ def helper_fault(pid, marker):
 def descendants(pid):
     """Process tree by parentage; Nix builders leave the process group."""
     listing = subprocess.run(
-        ["ps", "-axo", "pid=,ppid=,time="], capture_output=True, text=True
+        ["ps", "-axo", "pid=,ppid=,time="], check=False, capture_output=True, text=True
     ).stdout
     children, times = {}, {}
     for line in listing.splitlines():
@@ -196,7 +199,8 @@ def supervise(argv, directory, helper_pid=None, marker=None):
                             "pid,ppid,stat,time,wchan,command",
                             "-p",
                             ",".join(tree),
-                        ]
+                        ],
+                        check=False,
                     )
                     reason = "no-progress"
             if reason:
@@ -296,11 +300,15 @@ def native_mountpoint():
         )
     utility = "/System/Library/Filesystems/apfs.fs/Contents/Resources/apfs.util"
     result = subprocess.run(
-        ["sudo", utility, "-B"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+        ["sudo", utility, "-B"],
+        check=False,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
     )
     if result.returncode:
         subprocess.run(
             ["sudo", utility, "-t"],
+            check=False,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
         )
@@ -365,7 +373,9 @@ def detach_nix(root):
             command("sudo", "hdiutil", "detach", "/nix", timeout=120)
         except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
             try:
-                subprocess.run(["sudo", "lsof", "+f", "--", "/nix"], timeout=5)
+                subprocess.run(
+                    ["sudo", "lsof", "+f", "--", "/nix"], check=False, timeout=5
+                )
             except subprocess.TimeoutExpired:
                 print("lsof timed out; retrying normal /nix detach", file=sys.stderr)
             command("sudo", "hdiutil", "detach", "/nix", timeout=120)
@@ -468,7 +478,9 @@ def recovery_ready():
         not Path("/nix/var/nix/daemon-socket/socket").exists(),
         "recovery requires single-user Nix",
     )
-    result = subprocess.run(["pgrep", "-x", "nix-daemon"], stdout=subprocess.DEVNULL)
+    result = subprocess.run(
+        ["pgrep", "-x", "nix-daemon"], check=False, stdout=subprocess.DEVNULL
+    )
     image.require(result.returncode == 1, "unexpected Nix daemon")
 
 

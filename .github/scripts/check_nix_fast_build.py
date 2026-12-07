@@ -2,10 +2,10 @@
 """Focused checks for the nix-fast-build wrapper and its records filter."""
 
 import json
-from pathlib import Path
 import subprocess
 import threading
 import unittest
+from pathlib import Path
 from unittest import mock
 
 import nix_fast_build
@@ -61,6 +61,7 @@ RECORDS = Path(__file__).with_name("nix-fast-build-records.jq")
 def records(results):
     return subprocess.run(
         ["jq", "-ce", "-f", RECORDS],
+        check=False,
         input=json.dumps({"results": results}),
         capture_output=True,
         text=True,
@@ -175,13 +176,17 @@ OPAQUE_LINE = (
 class TransientCheck(unittest.TestCase):
     # A transient verdict re-runs CI unattended, so real failures must never match.
     def test_hosts_with_only_opaque_errors_are_transient(self):
-        log = "\n".join(
+        log = "\n".join(  # noqa: FLY002 - one log line per entry
             [
                 OPAQUE_LINE,
-                "nixosConfigurations.omnius> error: error"
-                " a653f4f5-9845-4209-bd63-48ddc934406f",
-                "nixosConfigurations.orthus> error: error"
-                " beb99102-2a7a-4ff5-ab66-7c2314252a38",
+                (
+                    "nixosConfigurations.omnius> error: error"
+                    " a653f4f5-9845-4209-bd63-48ddc934406f"
+                ),
+                (
+                    "nixosConfigurations.orthus> error: error"
+                    " beb99102-2a7a-4ff5-ab66-7c2314252a38"
+                ),
                 "nixosConfigurations.orthus> Running phase: buildPhase",
             ]
         )

@@ -2,15 +2,12 @@
 """Pack, publish, and read a block-verified disk image through GitHub Releases."""
 
 import argparse
-from concurrent.futures import ThreadPoolExecutor
 import hashlib
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 import re
-from pathlib import Path
-import signal
 import shutil
+import signal
 import socketserver
 import subprocess
 import sys
@@ -19,7 +16,9 @@ import time
 import urllib.error
 import urllib.request
 import zipfile
-
+from concurrent.futures import ThreadPoolExecutor
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 
 SCHEMA = "ci-cache-image-v1"
 BLOCK_SIZE = 64 * 1024
@@ -366,8 +365,7 @@ def gh_api(repo, endpoint, method="GET", payload=None, *, token=None):
             result = subprocess.run(
                 args,
                 input=json.dumps(payload).encode() if payload is not None else None,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
+                capture_output=True,
                 check=True,
                 timeout=60,
                 env={**os.environ, "GH_TOKEN": token} if token else None,
@@ -424,8 +422,7 @@ def gh_download_whole(repo, asset, limit=64 * 1024 * 1024):
                     "--header",
                     "Accept: application/octet-stream",
                 ],
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
+                capture_output=True,
                 check=True,
                 timeout=60,
             ).stdout
@@ -824,7 +821,7 @@ class ImageHandler(BaseHTTPRequestHandler):
                         data = self.server.store.read(
                             start + sent, min(1024 * 1024, length - sent)
                         )
-                    except Exception:
+                    except Exception:  # noqa: BLE001 - any read fault is the injected failure
                         self.close_connection = True
                         self.server.fault.write_text("cache-backing-failure\n")
                         break

@@ -5,10 +5,10 @@ import argparse
 import hashlib
 import json
 import os
-from pathlib import Path
 import re
 import subprocess
 import tempfile
+from pathlib import Path
 
 import ci_cache_generation as generation
 import ci_cache_image as image

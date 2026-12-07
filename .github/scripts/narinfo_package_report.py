@@ -131,6 +131,7 @@ def evaluate_base(base_dir, attr):
             "--apply",
             "d: { path = d.outPath; inherit (d) system; }",
         ],
+        check=False,
         cwd=base_dir,
         capture_output=True,
         text=True,
