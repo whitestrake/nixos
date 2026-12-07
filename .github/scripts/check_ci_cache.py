@@ -5,18 +5,17 @@ import copy
 import io
 import json
 import os
-from pathlib import Path
 import subprocess
 import tempfile
 import unittest
-from unittest import mock
 import zipfile
+from pathlib import Path
+from unittest import mock
 
 import ci_cache_generation as generation
 import ci_cache_image as image
 import ci_cache_workflow as workflow
 import ci_darwin as darwin
-
 
 DATA = b"abcdefghijkl"
 
@@ -140,7 +139,7 @@ class CacheCheck(unittest.TestCase):
                         mock.patch.object(image.time, "sleep"),
                     ):
 
-                        def download():
+                        def download(fetcher=fetcher, path=path, to_file=to_file):
                             if to_file:
                                 return fetcher.fetch_to(7, 0, len(DATA) - 1, path)
                             return fetcher.fetch(7, 0, len(DATA) - 1)
@@ -347,13 +346,13 @@ class CacheCheck(unittest.TestCase):
                 "size": 1,
                 "sha256": "a" * 64,
             }
-            with mock.patch.object(
-                generation, "load_generation", return_value=(legacy, pin)
+            with (
+                mock.patch.object(
+                    generation, "load_generation", return_value=(legacy, pin)
+                ),
+                self.assertRaisesRegex(ValueError, "incompatible Darwin cache format"),
             ):
-                with self.assertRaisesRegex(
-                    ValueError, "incompatible Darwin cache format"
-                ):
-                    generation.resolve("owner/repo", selection_path)
+                generation.resolve("owner/repo", selection_path)
             self.assertFalse(selection_path.exists())
             selection_path.write_text(
                 json.dumps(
@@ -661,9 +660,11 @@ class PipelineCheck(unittest.TestCase):
             ("failure", [deploy]),
             ("cancelled", [gate]),
         ):
-            with self.subTest(conclusion=conclusion, jobs=jobs):
-                with self.assertRaisesRegex(ValueError, "source CI did not succeed"):
-                    check(conclusion, jobs)
+            with (
+                self.subTest(conclusion=conclusion, jobs=jobs),
+                self.assertRaisesRegex(ValueError, "source CI did not succeed"),
+            ):
+                check(conclusion, jobs)
 
     def test_coverage_change_names_what_forces_a_refresh(self):
         previous = {

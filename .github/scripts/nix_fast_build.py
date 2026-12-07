@@ -12,11 +12,11 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 
 def now():
-    return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+    return datetime.now(UTC).isoformat().replace("+00:00", "Z")
 
 
 def display_name(attr: str) -> str:
@@ -134,7 +134,7 @@ class CheckPublisher:
     def _call(self, method, *args, **kwargs):
         try:
             return method(*args, **kwargs)
-        except Exception as error:
+        except Exception as error:  # noqa: BLE001 - publication is best-effort
             if not self.warned:
                 print(
                     f"::warning::GitHub check publication failed: {error}",
@@ -329,9 +329,7 @@ def run(command, publisher, deferred=None):
         except ProcessLookupError:
             return False
         except PermissionError:
-            if signum == 0:
-                return True
-            return False
+            return signum == 0
         return True
 
     def forward(signum, _frame):
