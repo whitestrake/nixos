@@ -161,7 +161,6 @@
         go
         caddy
         xcaddy
-        duplicacy
         zulu
         samba
         cacert

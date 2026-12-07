@@ -1,10 +1,4 @@
-{
-  den,
-  inputs,
-  ...
-}: let
-  bouncerModule = "services/security/crowdsec-firewall-bouncer.nix";
-in {
+{den, ...}: {
   # CrowdSec on every server: the engine with a local API, the firewall
   # bouncer, sshd detection and the community blocklist. Hosts that face the
   # internet add den.aspects.crowdsec.edge for the HTTP scenarios.
@@ -22,31 +16,12 @@ in {
       cscli = lib.getExe' cfg.package "cscli";
       docker = config.virtualisation.docker.enable;
     in {
-      # FIXME: nixos-26.05 carries the old crowdsec module (written for 1.7);
-      # nixos-unstable has a rewrite that fixes most of what this aspect used
-      # to work around. Both modules come from unstable until the stable
-      # channel includes the rewrite. The bouncer module moves with it because
-      # it reads the rewrite's options. (26.05 has crowdsec.nix; the rewrite
-      # is a directory.)
-      disabledModules = ["services/security/crowdsec.nix" bouncerModule];
-      imports = map (m: "${inputs.nixpkgs-unstable}/nixos/modules/${m}") ["services/security/crowdsec" bouncerModule];
-      assertions = [
-        {
-          assertion = lib.versionOlder config.system.nixos.release "26.11";
-          message = ''
-            den.aspects.crowdsec imports the crowdsec modules from nixpkgs-unstable.
-            If the stock module in this release is the rewrite (services/security/crowdsec/default.nix),
-            remove the disabledModules/imports/assertion block.
-          '';
-        }
-      ];
-
       services.crowdsec = {
         enable = true;
         # CrowdSec releases often and new hub content can need a newer engine,
-        # so the packages track unstable for good, not just until the module
-        # lands. When a nixpkgs-unstable bump moves CrowdSec a minor version,
-        # check the unstable module's diff for matching changes.
+        # so the packages track unstable for good while the module comes from
+        # stable. When a nixpkgs-unstable bump moves CrowdSec a minor version,
+        # check the unstable module's diff for changes the engine needs.
         package = pkgs.unstable.crowdsec;
 
         hub = {
