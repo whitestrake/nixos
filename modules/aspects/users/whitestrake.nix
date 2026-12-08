@@ -293,6 +293,10 @@
 
     hmDarwin = {pkgs, ...}: {
       programs.git.ignores = [".DS_Store"];
+
+      # Hold ⌘Q to quit, with an overlay (see hammerspoon/init.lua).
+      home.file.".hammerspoon/init.lua".source = ./hammerspoon/init.lua;
+
       programs.ghostty = {
         enable = true;
         package = null;

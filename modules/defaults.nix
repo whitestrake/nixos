@@ -187,6 +187,7 @@
           "kando"
           "jordanbaird-ice@beta"
           "swiftbar"
+          "hammerspoon"
         ];
       };
 
