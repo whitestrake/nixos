@@ -185,7 +185,7 @@
           "obsidian"
           "soduto"
           "kando"
-          "jordanbaird-ice@beta"
+          "thaw@beta"
           "swiftbar"
           "hammerspoon"
         ];
