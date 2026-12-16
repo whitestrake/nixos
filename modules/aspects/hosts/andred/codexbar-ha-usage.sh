@@ -6,6 +6,13 @@
 # is a 0-1 fraction of the primary (session) window, secondary_usage the weekly
 # one. A provider that fails to fetch is reported as refresh_failed/error.
 #
+# Claude comes from claude.ai only. CodexBar's other Claude sources start the
+# Claude Code CLI, which looks into other apps' data (Chrome's, for its browser
+# extension) as it starts. macOS blocks that for a bare launch agent and posts
+# a "Data Access Blocked" notification naming bash. Codex keeps CodexBar's own
+# choice of source. The providers are fetched separately, so one failing no
+# longer reports the other as failed too.
+#
 # HA_WEBHOOK_FILE names the file holding the webhook URL.
 
 cli=/Applications/CodexBar.app/Contents/Helpers/CodexBarCLI
@@ -25,14 +32,33 @@ post() {
     "$url" || echo "post failed for $1" >&2
 }
 
+# Print CodexBar's JSON array for one provider (`fetch PROVIDER [ARGS...]`), or
+# [] if it printed none. CodexBar exits non-zero when the provider fails but
+# still prints an entry for it, which the mapping below reports as failed. Its
+# messages go to the agent's log. The timeout stops a run that started before
+# the Mac slept from carrying on after it wakes.
+fetch() {
+  local out
+  out=$(timeout 60 "$cli" usage --provider "$@" --json) || true
+  jq -ce 'if type == "array" then . else empty end' <<<"$out" 2>/dev/null || echo '[]'
+}
+
+has_usage() {
+  jq -e 'any(.[]; .usage != null)' <<<"$1" >/dev/null
+}
+
 now=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-if ! json=$("$cli" usage --provider both --json 2>/dev/null); then
-  echo "CodexBar CLI failed" >&2
-  for provider in claude codex; do
-    post "$provider" refresh_failed error "$now" "" "" "" ""
-  done
-  exit 1
+
+# A run that starts as the Mac wakes can find the network not yet up, so give
+# claude.ai a second try before reporting a failure.
+claude=$(fetch claude --source web)
+if ! has_usage "$claude"; then
+  echo "Claude web fetch failed, retrying" >&2
+  sleep 15
+  claude=$(fetch claude --source web)
 fi
+codex=$(fetch codex)
+json=$(jq -cn --argjson a "$claude" --argjson b "$codex" '$a + $b')
 
 # One line per provider, fields separated by US (0x1f) so empty fields survive
 # `read`. Codex can report only a weekly window, as primary; move it to the
