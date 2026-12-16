@@ -175,6 +175,9 @@
           cleanup = "zap";
           extraFlags = ["--force-cleanup"];
         };
+        # TopOff, a menu bar app that flags outdated Homebrew packages, is
+        # only published in its author's tap.
+        taps = ["ihazgithub/tap"];
         brews = ["bitwarden-cli"];
         casks = [
           "music-decoy"
@@ -185,9 +188,9 @@
           "obsidian"
           "soduto"
           "kando"
-          "thaw@beta"
-          "swiftbar"
+          "thaw"
           "hammerspoon"
+          "ihazgithub/tap/topoff"
         ];
       };
 
