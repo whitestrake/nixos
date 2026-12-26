@@ -385,3 +385,62 @@ jobs:
         run: |
           set -euo pipefail
           python3 .github/scripts/ci_cache_generation.py prune --repo "$GITHUB_REPOSITORY" --source "$RUNNER_TEMP/plan/source.json" --execute
+  # Asks CI Retry to re-run an attempt that failed only because GitHub never
+  # handed a job to a runner. A re-run repeats this job, so every attempt is
+  # judged afresh and the third is never retried.
+  retry:
+    name: Retry
+    needs:
+      - planning
+      - produce
+      - seal
+      - readers
+      - promote
+    # A job that never got a runner has the undocumented result abandoned, so
+    # every kind of unsuccessful result is let through and the listing decides.
+    if: >-
+      ${{
+        !cancelled()
+        && github.ref_type == 'branch'
+        && github.run_attempt < 3
+        && (
+          contains(needs.*.result, 'failure')
+          || contains(needs.*.result, 'cancelled')
+          || contains(needs.*.result, 'abandoned')
+        )
+      }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Ask CI Retry to re-run jobs that never got a runner
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # A job that never got a runner is cancelled about 15 minutes later
+          # with no runner and no steps; one that timed out has both.
+          stopped="$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" \
+            --jq '.jobs[] | select(.status == "completed" and (.conclusion | IN("success", "skipped") | not)) |
+              [if .conclusion == "cancelled" and (.runner_name // "") == "" and ((.steps // []) | length) == 0
+               then "unassigned" else "real" end, .name] | @tsv')"
+          # Re-running failed jobs also re-runs cancelled ones, so one job
+          # without a transient cause would repeat a real failure.
+          real="$(awk -F '\t' '$1 == "real" { print $2 }' <<< "$stopped" | paste -sd ,)"
+          unassigned="$(awk -F '\t' '$1 == "unassigned" { print $2 }' <<< "$stopped" | paste -sd ,)"
+          if [ -n "$real" ] || [ -z "$unassigned" ]; then
+            echo "Not retrying; not transient: ${real:-no failed job listed}"
+            exit 0
+          fi
+          for try in 1 2 3; do
+            if gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/ci-retry.yml/dispatches" --silent \
+              -f ref=master -f "inputs[run_id]=$GITHUB_RUN_ID" -f "inputs[run_attempt]=$GITHUB_RUN_ATTEMPT" \
+              -f "inputs[workflow]=Cache Maintenance" -f "inputs[reason]=$GITHUB_REF_NAME: $unassigned (no runner)"; then
+              echo "::notice ::Asked CI Retry to re-run attempt $GITHUB_RUN_ATTEMPT: $unassigned"
+              exit 0
+            fi
+            [ "$try" = 3 ] || sleep $((try * 5))
+          done
+          echo "::error ::Could not start CI Retry"
+          exit 1

@@ -1,19 +1,24 @@
 name: CI Retry
-run-name: ${{ inputs.reason && format('Retry CI on {0}', inputs.reason) || format('Retry CI run {0}', inputs.run_id) }}
+run-name: ${{ inputs.reason && format('Retry {0} on {1}', inputs.workflow, inputs.reason) || format('Retry {0} run {1}', inputs.workflow, inputs.run_id) }}
 "on":
-  # Started by CI's Retry job once it has judged a failed attempt transient, so
-  # a run exists only when there is something to retry. CI's own GITHUB_TOKEN
-  # is enough: workflow_dispatch is one of the events it may start.
+  # Started by the Retry job of CI or Cache Maintenance once it has judged a
+  # failed attempt transient, so a run exists only when there is something to
+  # retry. Their own GITHUB_TOKEN is enough: workflow_dispatch is one of the
+  # events it may start.
   workflow_dispatch:
     inputs:
       run_id:
-        description: CI run to re-run
+        description: CI or Cache Maintenance run to re-run
         required: true
         type: string
       run_attempt:
         description: Attempt of that run that failed transiently
         required: true
         type: string
+      workflow:
+        description: Workflow the run belongs to, shown in the run name
+        type: string
+        default: CI
       reason:
         description: Branch and lanes, shown in the run name
         type: string
@@ -36,14 +41,14 @@ jobs:
       RUN_ID: ${{ inputs.run_id }}
       ATTEMPT: ${{ inputs.run_attempt }}
     steps:
-      # CI asks from its last job, and GitHub refuses to re-run a run that is
-      # still in progress.
-      - name: Wait for the CI run to finish
+      # The request comes from the run's last job, and GitHub refuses to re-run a
+      # run that is still in progress.
+      - name: Wait for the run to finish
         id: run
         run: |
           set -euo pipefail
           # Anyone with write access can start this by hand, so the request is
-          # checked too: a CI run, and never a re-run of its third attempt.
+          # checked too: a run of either workflow, and never a re-run of its third attempt.
           if ! [[ "$RUN_ID" =~ ^[1-9][0-9]*$ && "$ATTEMPT" =~ ^[12]$ ]]; then
             echo "::error ::Expected a run id and attempt 1 or 2: run=$RUN_ID attempt=$ATTEMPT"
             exit 1
@@ -51,10 +56,13 @@ jobs:
           deadline=$((SECONDS + 2400))
           while :; do
             run="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID")"
-            if [ "$(jq -r .path <<< "$run")" != .github/workflows/continuous-integration.yml ]; then
-              echo "::error ::Run $RUN_ID is not a CI run"
-              exit 1
-            fi
+            case "$(jq -r .path <<< "$run")" in
+              .github/workflows/continuous-integration.yml | .github/workflows/github-cache-maintenance.yml) ;;
+              *)
+                echo "::error ::Run $RUN_ID is not a CI or Cache Maintenance run"
+                exit 1
+                ;;
+            esac
             attempt="$(jq -r .run_attempt <<< "$run")"
             if [ "$attempt" != "$ATTEMPT" ]; then
               echo "Not retrying; the run is already on attempt $attempt"
@@ -62,7 +70,7 @@ jobs:
             fi
             [ "$(jq -r .status <<< "$run")" != completed ] || break
             if [ "$SECONDS" -ge "$deadline" ]; then
-              echo "::warning ::Not retrying; CI run $RUN_ID has not finished"
+              echo "::warning ::Not retrying; run $RUN_ID has not finished"
               exit 0
             fi
             sleep 20
@@ -116,4 +124,4 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: |
           gh api -X POST "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/rerun-failed-jobs" --silent
-          echo "::notice ::Re-ran the failed jobs of CI run $RUN_ID (attempt $ATTEMPT)"
+          echo "::notice ::Re-ran the failed jobs of run $RUN_ID (attempt $ATTEMPT)"
