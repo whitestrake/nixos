@@ -76,6 +76,14 @@
             mountpoint = "/tmp";
             options.mountpoint = "legacy";
           };
+          # Transcodes churn too much to snapshot. Disko sets the quota only at
+          # install; on a live host change it with zfs set.
+          "local/transcode" = {
+            type = "zfs_fs";
+            mountpoint = "/var/cache/transcode";
+            options.mountpoint = "legacy";
+            options.quota = "30G";
+          };
           "user" = {
             type = "zfs_fs";
             options.mountpoint = "none";

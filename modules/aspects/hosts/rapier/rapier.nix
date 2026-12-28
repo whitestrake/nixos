@@ -43,6 +43,15 @@
 
       services.zfs.autoScrub.enable = true;
 
+      # Clear out transcodes abandoned for a day. "~" keeps the top-level
+      # directories, in case the media server does not recreate them.
+      systemd.tmpfiles.settings."10-transcode"."/var/cache/transcode".d = {
+        mode = "0775";
+        user = "mediaserver";
+        group = "mediaserver";
+        age = "~1d";
+      };
+
       # The tempus CIFS mounts are IPv4-only; don't let an IPv6 address alone
       # reach network-online before the IPv4 lease lands.
       networking.dhcpcd.wait = "ipv4";
