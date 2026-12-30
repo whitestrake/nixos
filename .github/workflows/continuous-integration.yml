@@ -383,7 +383,9 @@ jobs:
   # GitHub refuses to re-run a run that is still in progress, so this job only
   # judges the failure and CI Retry does the re-run once the run has finished.
   # A re-run repeats this job, as a dependent of the jobs that failed, so every
-  # attempt is judged afresh and the third is never retried.
+  # attempt is judged afresh. A lane without a runner is retried up to a sixth
+  # attempt, since a runner shortage can last for hours; nixbuild.net errors
+  # that survive three attempts are more likely to be real.
   retry:
     name: Retry
     needs:
@@ -393,7 +395,7 @@ jobs:
       # Only for its result: a real failure there must hold a retry back.
       - cache-sources
       - all-builds
-    # Not for superseded or cancelled runs, tags or a third attempt; nor when
+    # Not for superseded or cancelled runs, tags or a sixth attempt; nor when
     # no job failed (the run then does not conclude as a failure) or nothing
     # can be transient (no Linux flag and no job that stopped without failing).
     # A job that never got a runner has the undocumented result abandoned.
@@ -401,7 +403,7 @@ jobs:
       ${{
         !cancelled()
         && github.ref_type == 'branch'
-        && github.run_attempt < 3
+        && github.run_attempt < 6
         && contains(needs.*.result, 'failure')
         && (
           needs.linux-builds.outputs.transient == 'true'
@@ -445,11 +447,13 @@ jobs:
           # without a transient cause would repeat a real failure.
           transient=""
           real=""
+          attempts=6
           while IFS=$'\t' read -r lane result; do
             if [ "$result" = success ]; then
               continue
             elif [ "$lane" = Linux ] && [ "$result" = failure ] && [ "$LINUX_TRANSIENT" = true ]; then
               transient+="${transient:+, }$lane (nixbuild.net errors)"
+              attempts=3
             elif [[ "$result" =~ ^(abandoned|cancelled)$ ]] && grep -Fxq -- "$lane" <<< "$unassigned"; then
               transient+="${transient:+, }$lane (no runner)"
             else
@@ -458,6 +462,10 @@ jobs:
           done < <(printf '%s\t%s\n' Linux "$LINUX" Darwin "$DARWIN" Checks "$CHECKS" 'Cache sources' "$SOURCES")
           if [ -n "$real" ] || [ -z "$transient" ]; then
             echo "Not retrying; not transient: ${real:-no lane failed}"
+            exit 0
+          fi
+          if [ "$GITHUB_RUN_ATTEMPT" -ge "$attempts" ]; then
+            echo "Not retrying; $attempts attempts is the limit for $transient"
             exit 0
           fi
           # CI Retry always runs from master, as it did under workflow_run: the
