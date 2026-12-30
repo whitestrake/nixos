@@ -387,7 +387,7 @@ jobs:
           python3 .github/scripts/ci_cache_generation.py prune --repo "$GITHUB_REPOSITORY" --source "$RUNNER_TEMP/plan/source.json" --execute
   # Asks CI Retry to re-run an attempt that failed only because GitHub never
   # handed a job to a runner. A re-run repeats this job, so every attempt is
-  # judged afresh and the third is never retried.
+  # judged afresh and the sixth is never retried.
   retry:
     name: Retry
     needs:
@@ -402,7 +402,7 @@ jobs:
       ${{
         !cancelled()
         && github.ref_type == 'branch'
-        && github.run_attempt < 3
+        && github.run_attempt < 6
         && (
           contains(needs.*.result, 'failure')
           || contains(needs.*.result, 'cancelled')
